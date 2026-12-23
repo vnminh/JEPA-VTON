@@ -1,0 +1,10 @@
+.env
+third_party/
+cache/
+runs/
+data/
+weights/
+__pycache__/
+*.pyc
+*.log
+.pytest_cache/

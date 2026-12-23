@@ -1,0 +1,63 @@
+# Values follow the experiment plan. Override with key.sub=value on the CLI.
+paths:
+  data_root: data/viton-hd        # contains train/ (only train/ is ever read)
+  cache: cache
+  weights: weights
+  vjepa_repo: third_party/vjepa2
+
+model:
+  repo: black-forest-labs/FLUX.2-klein-base-4B
+  tiny: false                     # random tiny DiT, for local tests only
+  prompt: "A person wearing the garment from the last reference image, photo, studio lighting"
+  text_len: 64                    # fixed prompt, so 512 padded tokens are not needed
+  lora_rank: 32
+  gradient_checkpointing: true
+
+encoders:
+  vjepa: vit_large                # vit_base for local tests
+  dino: facebook/dinov3-vitl16-pretrain-lvd1689m
+
+data:
+  height: 512
+  width: 384
+  n_val: 1000
+  split_seed: 0
+  limit: 0                        # >0: use only the first N training pairs (overfit test)
+  workers: 4
+
+train:
+  seed: 1
+  steps: 10000
+  lr: 1.0e-4
+  predictor_lr: 1.0e-4            # not specified in the plan; logged separately
+  weight_decay: 0.01
+  warmup: 100
+  batch: 8                        # effective batch = batch * accum
+  accum: 1
+  clip: 1.0
+  t_mean: 0.0                     # logit-normal timestep, half of the samples have t <= 0.5
+  t_std: 1.0
+  log_every: 20
+  val_every: 500
+  val_samples: 128
+  save_every: 1000
+
+aux:
+  t_max: 0.5
+  grad_ratio: 0.1                 # |grad aux| / |grad gen| at the branching point
+  calib_batches: 8
+  beta_max: 0.5
+  beta_start: 0.25                # fraction of steps
+  beta_end: 0.75
+  predictor_width: 256
+  feature_center: false           # subtract the dataset mean feature before normalising
+  coral_corr: 0.01                # CORAL (arXiv 2602.17636) App. A.1
+  coral_ent: 0.1
+  coral_gamma: 3.0                # tokens on CORAL's 64x48 grid, see losses.py
+  leffa_tau: 2.0                  # Leffa (arXiv 2412.08486)
+
+eval:
+  t: 0.3
+  sample_steps: 28
+  seed: 1234
+  pck_tokens: 2.0
