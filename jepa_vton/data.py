@@ -64,10 +64,10 @@ class Cache:
 class TryOnData(Dataset):
     """Items are addressed by (index, other): `other` is the person used as target by the shuffled control X."""
 
-    def __init__(self, cfg, split, encoder=None, shuffled=False, pixels=False):
+    def __init__(self, cfg, split, encoder=None, shuffled=False, pixels=False, limit=0):
         self.cfg, self.pixels, self.shuffled = cfg, pixels, shuffled
         cache = Cache(cfg, split)
-        self.names = cache.names
+        self.names = cache.names[:limit or None]
         self.lat = {k: cache.open(f"latent_{k}") for k in FOLDERS}
         self.mask = cache.open("mask")
         self.feat = {k: cache.open(f"{encoder}_{k}") for k in ("person", "garment")} if encoder else {}

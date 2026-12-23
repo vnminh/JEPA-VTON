@@ -248,7 +248,9 @@ def test_train_cli_resumes_exactly(cfg, tmp_path, monkeypatch):
         return torch.load(tmp_path / args[args.index("--out") + 1] / "last.pt", weights_only=False)
 
     base = str(tmp_path / "base")
+    common.append("data.limit=4")
     run("--variant", "base", "--out", base)
+    common.pop()
     branch = ["--variant", "D", "--init", f"{base}/last.pt", "--blocks", str(tmp_path / "blocks.json")]
     full = run(*branch, "--out", str(tmp_path / "full"))
 

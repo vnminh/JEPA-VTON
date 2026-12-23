@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 import torch
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import DataLoader
 
 from jepa_vton.config import load_config, load_env
 from jepa_vton.data import BatchPlan, TryOnData
@@ -74,9 +74,7 @@ def main():
     if kind and not args.blocks:
         raise SystemExit(f"Variant {args.variant} needs --blocks")
     blocks = load_blocks(args.blocks) if kind else ()
-    data = TryOnData(cfg, "train", encoder, shuffled, pixels=kind == "leffa")
-    if cfg.data.limit:
-        data = Subset(data, range(cfg.data.limit))
+    data = TryOnData(cfg, "train", encoder, shuffled, pixels=kind == "leffa", limit=cfg.data.limit)
     val = TryOnData(cfg, "val")
     feat_dim = data[0]["z"].shape[-1] if encoder else None
 
