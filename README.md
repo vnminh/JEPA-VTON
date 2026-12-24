@@ -14,6 +14,31 @@ python -m pytest -q tests           # không cần GPU
 
 Dung lượng: khoảng 9 GB latent, 34 GB đặc trưng cho mỗi encoder, 16 GB FLUX.2 (gồm text encoder), 5,2 GB V-JEPA, 1,2 GB DINOv3, 3 GB ảnh. Nên có ít nhất 130 GB trống.
 
+## Chạy tự động trên cloud, backup và chạy tiếp
+
+```bash
+# 1. Backup runs/ và logs/ lên repo HF riêng tư, mỗi 10 phút (HF_TOKEN trong .env phải có quyền ghi)
+nohup python scripts/backup.py --repo USER/jepa-vton-runs --every 600 > logs/backup.log 2>&1 &
+
+# 2. Chạy base -> chọn block -> R0, D, A -> các bản còn lại nếu còn giờ
+nohup python scripts/pipeline.py --hours 17 --base-steps 5000 --branch-steps 2000 > logs/pipeline.log 2>&1 &
+```
+
+- Bước nào lỗi sẽ được thử lại tối đa 5 lần. Train tiếp tục từ `last.pt` (lưu mỗi `train.save_minutes` phút, và khi nhận SIGTERM).
+- Một batch có gradient NaN/Inf bị bỏ qua; 10 batch liên tiếp thì dừng để thử lại từ checkpoint.
+- Bước đã xong được ghi trong `runs/pipeline.json` và sẽ bị bỏ qua ở lần chạy sau.
+
+**Chạy tiếp trên máy mới:**
+
+```bash
+bash scripts/setup.sh /path/to/dataset.zip
+python scripts/precompute.py --set data.workers=16
+python scripts/backup.py --repo USER/jepa-vton-runs --restore
+# lặp lại đúng lệnh pipeline cũ (cùng --base-steps, --branch-steps, --set), chỉ đổi --hours
+```
+
+Giữ nguyên `--base-steps` và `--branch-steps`, vì lịch của β phụ thuộc tổng số bước và mọi bản phải rẽ nhánh từ cùng một base.
+
 ## Chạy
 
 | Bước | Lệnh |
