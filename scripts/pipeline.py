@@ -1,7 +1,7 @@
 """Unattended run of the plan inside a time budget. Safe to kill and start again: finished stages are skipped and
 training continues from its last checkpoint. To use more budget later, run it again with a new --hours.
 
-    python scripts/pipeline.py --hours 17 --base-steps 5000 --branch-steps 2000 model.gradient_checkpointing=false
+    python scripts/pipeline.py --hours 17 --base-steps 5000 --branch-steps 2000 --set model.gradient_checkpointing=false
 """
 
 import _path  # noqa: F401
@@ -69,8 +69,8 @@ def main():
     ap.add_argument("--first", nargs="+", default=["R0_1", "D_1", "A_1"], help="always run, in this order")
     ap.add_argument("--then", nargs="*", default=["B_1", "X_1", "R0_2", "D_2", "C_1", "L_1", "A_2", "B_2"],
                     help="run while the budget allows")
-    ap.add_argument("overrides", nargs="*")
-    args = ap.parse_intermixed_args()
+    ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", dest="overrides")
+    args = ap.parse_args()
     end = time.time() + 3600 * args.hours
     os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     for d in ("runs", "logs"):
