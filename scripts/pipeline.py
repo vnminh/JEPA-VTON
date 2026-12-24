@@ -16,7 +16,7 @@ from pathlib import Path
 
 PY = sys.executable
 STATE = Path("runs/pipeline.json")
-child = None
+child, stopping = None, False
 
 
 def say(text):
@@ -47,6 +47,9 @@ def run(name, cmd, retries=5):
         with open(f"logs/{name}.log", "a") as log:
             child = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
             code = child.wait()
+        if stopping:
+            say(f"{name}: stopped, run the same command to continue")
+            raise SystemExit(143)
         if code == 0:
             record(name, time.time() - start)
             say(f"{name}: done in {(time.time() - start) / 60:.1f} min")
@@ -76,11 +79,12 @@ def main():
     for d in ("runs", "logs"):
         Path(d).mkdir(exist_ok=True)
 
-    def forward(*_):
-        if child and child.poll() is None:
-            child.send_signal(signal.SIGTERM)
-            child.wait()
-        raise SystemExit(143)
+    def forward(*_):  # must not wait here: the main thread already does, and that lock is not re-entrant
+        global stopping
+        stopping = True
+        if child is None or child.returncode is not None:
+            raise SystemExit(143)
+        child.send_signal(signal.SIGTERM)
     signal.signal(signal.SIGTERM, forward)
 
     over = args.overrides
