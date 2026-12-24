@@ -40,7 +40,7 @@ train:
   log_every: 20
   val_every: 500
   val_samples: 128
-  save_every: 1000
+  save_minutes: 10                # checkpoint interval; the last step and SIGTERM also save
 
 aux:
   t_max: 0.5

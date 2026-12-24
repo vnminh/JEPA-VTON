@@ -29,8 +29,8 @@ def load_png(path):
     return torch.from_numpy(np.array(Image.open(path))).permute(2, 0, 1)
 
 
-def generate_all(cfg, args, run, val, n, device):
-    todo = [(mode, i) for mode in ("paired", "unpaired") for i in range(n)
+def generate_all(cfg, args, run, val, count, device):
+    todo = [(mode, i) for mode, n in count.items() for i in range(n)
             if not (run / mode / f"{val.names[i]}.png").exists()]
     if not todo:
         return
@@ -56,18 +56,21 @@ def generate_all(cfg, args, run, val, n, device):
 
 
 @torch.no_grad()
-def score(cfg, run, val, n, device):
+def score(cfg, run, val, count, device):
     import lpips
     from torchmetrics.image.kid import KernelInceptionDistance
 
     net = lpips.LPIPS(net="alex", spatial=True, verbose=False).to(device)
-    subset = min(100, n // 2)
-    kids = {m: KernelInceptionDistance(subsets=100, subset_size=subset).to(device) for m in ("paired", "unpaired")}
+    kids = {m: KernelInceptionDistance(subsets=100, subset_size=min(100, n // 2)).to(device)
+            for m, n in count.items() if n >= 4}
+    n = count["paired"]
     rows = []
-    for i in tqdm(range(n), desc="score"):
+    for i in tqdm(range(max(count.values())), desc="score"):
         name = val.names[i]
         real, m = load_image(cfg, "person", name)[None].to(device), load_mask(cfg, name)[None].to(device)
         for mode, kid in kids.items():
+            if i >= count[mode]:
+                continue
             fake = load_png(run / mode / f"{name}.png")[None].to(device)
             kid.update(to_uint8(real), real=True)
             kid.update(fake, real=False)
@@ -77,7 +80,7 @@ def score(cfg, run, val, n, device):
                 _, smap = ssim((x + 1) / 2, (real + 1) / 2, data_range=1.0, return_full_image=True)
                 rows.append({"name": name, "lpips": masked_mean(net(x, real), m).item(),
                              "ssim": masked_mean(smap.mean(1, keepdim=True), m).item()})
-    result = {"n": n, "lpips": float(np.mean([r["lpips"] for r in rows])),
+    result = {"n": n, "n_unpaired": count["unpaired"], "lpips": float(np.mean([r["lpips"] for r in rows])),
               "ssim": float(np.mean([r["ssim"] for r in rows]))}
     for mode, kid in kids.items():
         torch.manual_seed(0)  # same subsets for every run
@@ -91,6 +94,7 @@ def main():
     ap.add_argument("--config", default="configs/default.yaml")
     ap.add_argument("--run", required=True)
     ap.add_argument("--n", type=int, default=1000)
+    ap.add_argument("--unpaired", type=int, help="number of unpaired images, default: same as --n, 0 to skip")
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", dest="overrides")
     args = ap.parse_args()
@@ -98,9 +102,10 @@ def main():
     cfg = load_config(args.config, args.overrides)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     run, val = Path(args.run), TryOnData(cfg, "val")
-    n = min(args.n, len(val))
-    generate_all(cfg, args, run, val, n, device)
-    result, rows = score(cfg, run, val, n, device)
+    count = {"paired": min(args.n, len(val)),
+             "unpaired": min(args.n if args.unpaired is None else args.unpaired, len(val))}
+    generate_all(cfg, args, run, val, count, device)
+    result, rows = score(cfg, run, val, count, device)
     (run / "images.json").write_text(json.dumps(result, indent=1))
     with open(run / "images.csv", "w", newline="") as f:
         w = csv.DictWriter(f, ["name", "lpips", "ssim"])

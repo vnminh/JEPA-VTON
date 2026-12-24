@@ -8,7 +8,7 @@ case "$stage" in
   precompute) python scripts/precompute.py --set "$@" ;;
   step0) python scripts/check_setup.py --steps 100 --set "$@" ;;
   overfit) # 16 pairs: loss must collapse and the samples in runs/overfit must copy the garment
-    python train.py --variant base --out runs/overfit --resume data.limit=16 train.steps=1000 train.save_every=500 "$@" ;;
+    python train.py --variant base --out runs/overfit --resume data.limit=16 train.steps=1000 "$@" ;;
   step1) python scripts/step1_toy.py --n 200 --out runs/step1 --set "$@" ;;
   base) python train.py --variant base --out runs/base --resume train.steps=10000 train.lr=1e-4 "$@" ;;
   select)

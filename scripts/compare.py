@@ -95,7 +95,7 @@ def main():
                 else:
                     details.append(f"| {v} | {s} | {g} | {len(pick)} | {text} |")
         lines.append(f"| {v} | {s} | {pck['pck']:.1%} | {'' if real is None else f'{real:.1%}'} | {im['lpips']:.4f} | "
-                     f"{im['ssim']:.4f} | {im['kid_paired']:.5f} | {im['kid_unpaired']:.5f} | {delta} | {ci} |")
+                     f"{im['ssim']:.4f} | {im['kid_paired']:.5f} | {im.get('kid_unpaired', float('nan')):.5f} | {delta} | {ci} |")
     if details:
         lines += ["", "LPIPS change per garment group", "", "| Run | Seed | Group | n | dLPIPS (95% CI) |",
                   "| --- | --- | --- | --- | --- |", *details]

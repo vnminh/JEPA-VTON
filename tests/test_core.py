@@ -239,8 +239,8 @@ def test_train_cli_resumes_exactly(cfg, tmp_path, monkeypatch):
     write_cache(cfg, tmp_path / "cache")
     (tmp_path / "blocks.json").write_text('{"blocks": [1, 2]}')
     common = ["model.tiny=true", f"model.text_len={TXT}", "model.lora_rank=4", "data.height=128", "data.width=96",
-              "data.workers=0", f"paths.cache={tmp_path / 'cache'}", "train.batch=2", "train.accum=2", "train.save_every=2",
-              "train.val_samples=2", "aux.calib_batches=1", "train.steps=4"]
+              "data.workers=0", f"paths.cache={tmp_path / 'cache'}", "train.batch=2", "train.accum=2",
+              "train.val_samples=2", "train.save_minutes=0", "aux.calib_batches=1", "train.steps=4"]
 
     def run(*args):
         monkeypatch.setattr("sys.argv", ["train.py", "--config", str(ROOT / "configs/default.yaml"), *args, *common])

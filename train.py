@@ -7,6 +7,7 @@
 
 import argparse
 import json
+import signal
 import time
 from pathlib import Path
 
@@ -112,7 +113,11 @@ def main():
     plan = BatchPlan(len(data), tr.batch, tr.seed, start * tr.accum, tr.steps * tr.accum)
     loader = iter(DataLoader(data, batch_sampler=plan, num_workers=cfg.data.workers, pin_memory=device.type == "cuda",
                              persistent_workers=cfg.data.workers > 0))
-    clock, since = time.time(), start
+    # A stopped instance or a kill still leaves a checkpoint of the last finished step.
+    stop = []
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stop.append(1))
+    clock, since, saved, bad = time.time(), start, time.time(), 0
     for step in range(start, tr.steps):
         for g in opt.param_groups:
             g["lr"] = g["base"] * min(1.0, (step + 1) / max(tr.warmup, 1))
@@ -131,11 +136,15 @@ def main():
         norm = torch.nn.utils.clip_grad_norm_(lora, tr.clip)
         if pred:
             torch.nn.utils.clip_grad_norm_(pred, tr.clip)
-        if not torch.isfinite(norm):
-            raise RuntimeError(f"Non-finite gradient at step {step + 1}")
-        opt.step()
-
         done = step + 1
+        if torch.isfinite(norm):
+            opt.step()
+            bad = 0
+        else:  # one bad batch is skipped; a diverged run is not worth paying for
+            bad += 1
+            write(step=done, event="skipped non-finite gradient")
+            if bad >= 10:
+                raise RuntimeError(f"10 non-finite gradients in a row at step {done}")
         if done % tr.log_every == 0 or done == tr.steps:
             row = {k: float(v) for k, v in logs.items()}
             if device.type == "cuda":
@@ -145,9 +154,12 @@ def main():
         if done % tr.val_every == 0 or done == tr.steps:
             write(step=done, val=validate(model, val, text, cfg, device))
             clock, since = time.time(), done
-        if done % tr.save_every == 0 or done == tr.steps:
+        if done == tr.steps or stop or (bad == 0 and time.time() - saved > 60 * tr.save_minutes):
             save(last, model, aux, opt, done, args, cfg, lam)
-            clock, since = time.time(), done
+            clock, since, saved = time.time(), done, time.time()
+            if stop:
+                write(step=done, event="stopped by signal")
+                raise SystemExit(143)
     log.close()
 
 
