@@ -11,7 +11,8 @@ model:
   prompt: "A person wearing the garment from the last reference image, photo, studio lighting"
   text_len: 64                    # fixed prompt, so 512 padded tokens are not needed
   lora_rank: 32
-  gradient_checkpointing: true
+  gradient_checkpointing: true    # false needs ~8 GB per image of train.batch with compile, 10 GB without
+  compile: false                  # torch.compile per block: about 1.4x faster on an RTX 4090
 
 encoders:
   vjepa: vit_large                # vit_base for local tests

@@ -54,11 +54,22 @@ class TryOnDiT(nn.Module):
         n_double = len(transformer.transformer_blocks)
         blocks = [*transformer.transformer_blocks, *transformer.single_transformer_blocks]
         self.n_blocks = len(blocks)
+        self._blocks, self._hooks = blocks, {}  # plain list on purpose: the blocks are registered in transformer
         for i, block in enumerate(blocks):
             # Double blocks normalise the image stream alone; single blocks see text + image.
             offset = 0 if i < n_double else text_len
-            block.attn.norm_q.register_forward_hook(self._hook(i, "q", offset))
-            block.attn.norm_k.register_forward_hook(self._hook(i, "k", offset + len(CONDITIONS) * self.n_tok))
+            self._hooks[i] = (
+                block.attn.norm_q.register_forward_hook(self._hook(i, "q", offset)),
+                block.attn.norm_k.register_forward_hook(self._hook(i, "k", offset + len(CONDITIONS) * self.n_tok)),
+            )
+
+    def compile_blocks(self, keep=()):
+        """torch.compile every block except `keep`; only those can be captured afterwards."""
+        for i, block in enumerate(self._blocks):
+            if i not in keep and i in self._hooks:
+                for h in self._hooks.pop(i):
+                    h.remove()
+                block.compile()
 
     def _hook(self, block, name, start):
         def hook(module, args, out):
@@ -90,6 +101,8 @@ class TryOnDiT(nn.Module):
         Returns velocity [B, N, 128] and {block: (q, k)}, q/k: [B, H, N, d] after QK-norm and RoPE.
         """
         b = x_t.shape[0]
+        if not set(capture) <= self._hooks.keys():
+            raise ValueError("Cannot capture compiled blocks, list them in compile_blocks(keep=...)")
         self._capture, self._store = frozenset(capture), {}
         try:
             v = self.transformer(

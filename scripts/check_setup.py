@@ -33,6 +33,8 @@ def main():
     blocks = tuple(range(model.n_blocks))[-3:]  # any three blocks: the last ones are the most expensive to back-propagate
     print(f"grid {model.grid}, {model.n_tok} tokens per image, {model.n_blocks} blocks, "
           f"{sum(p.numel() for p in lora) / 1e6:.1f}M LoRA parameters")
+    if cfg.model.compile:
+        model.compile_blocks(keep=blocks)
     report = {}
     for v in args.variants:
         enc, kind, shuffled = VARIANTS[v]

@@ -80,6 +80,8 @@ def main():
     feat_dim = data[0]["z"].shape[-1] if encoder else None
 
     model = build_model(cfg, device)
+    if cfg.model.compile:
+        model.compile_blocks(keep=load_blocks(args.blocks) if args.blocks else ())
     text = load_prompt(cfg, device)
     aux = AuxLoss(cfg, args.variant, model.grid, feat_dim).to(device)
     lora, pred = model.lora_parameters(), list(aux.parameters())

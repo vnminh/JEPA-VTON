@@ -36,6 +36,8 @@ def generate_all(cfg, args, run, val, count, device):
         return
     model = build_model(cfg, device).eval()
     model.load_lora(torch.load(run / "last.pt", map_location="cpu", weights_only=False)["lora"])
+    if cfg.model.compile:
+        model.compile_blocks()
     text, vae = load_prompt(cfg, device), VAE(cfg.model.repo, device)
     for mode in ("paired", "unpaired"):
         (run / mode).mkdir(exist_ok=True)

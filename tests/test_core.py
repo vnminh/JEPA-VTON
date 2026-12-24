@@ -268,3 +268,15 @@ def test_train_cli_resumes_exactly(cfg, tmp_path, monkeypatch):
     for part in ("lora", "aux"):
         for k in full[part]:
             torch.testing.assert_close(full[part][k], cut[part][k])
+
+
+def test_compile_blocks_keeps_only_supervised_hooks(cfg, monkeypatch):
+    model = build_model(cfg, "cpu")
+    compiled = []
+    for i, b in enumerate(model._blocks):
+        monkeypatch.setattr(b, "compile", lambda i=i: compiled.append(i), raising=False)
+    names = [n for n, _ in model.named_parameters()]
+    model.compile_blocks(keep=(1,))
+    assert compiled == [i for i in range(model.n_blocks) if i != 1] and names == [n for n, _ in model.named_parameters()]
+    with pytest.raises(ValueError):
+        model(torch.zeros(1, 1, 1), None, None, None, capture=(0,))
