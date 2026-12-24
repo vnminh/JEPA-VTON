@@ -57,9 +57,10 @@ def main():
             gen, extra, _ = compute_losses(model, aux, batch, noise.to(device), t.to(device), text, blocks, 0.5)
             if step == 0:
                 if extra is not None:
-                    extra.backward(retain_graph=True)
+                    extra.backward()  # own forward pass below: compiled blocks do not support retain_graph
                     report[f"{v}_aux_grad"] = {"lora": grad_norm(lora), "predictor": grad_norm(aux.parameters())}
                     opt.zero_grad(set_to_none=True)
+                    gen, extra, _ = compute_losses(model, aux, batch, noise.to(device), t.to(device), text, blocks, 0.5)
                 frozen = [k for k, p in model.named_parameters() if p.grad is not None and "lora_" not in k]
                 assert not frozen, f"frozen parameters received gradients: {frozen[:3]}"
             (gen if extra is None else gen + extra).backward()
