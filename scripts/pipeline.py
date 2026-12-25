@@ -17,6 +17,7 @@ from pathlib import Path
 PY = sys.executable
 STATE = Path("runs/pipeline.json")
 child, stopping = None, False
+PRESETS = {"D5": ("D", ["aux.grad_ratio=0.5"])}  # D with a 5 times stronger auxiliary loss
 
 
 def say(text):
@@ -70,7 +71,7 @@ def main():
     ap.add_argument("--unpaired", type=int, default=0, help="unpaired validation images")
     ap.add_argument("--eval-batch", type=int, default=16)
     ap.add_argument("--first", nargs="+", default=["R0_1", "D_1", "A_1"], help="always run, in this order")
-    ap.add_argument("--then", nargs="*", default=["B_1", "X_1", "R0_2", "D_2", "C_1", "L_1", "A_2", "B_2"],
+    ap.add_argument("--then", nargs="*", default=["D5_1", "B_1", "X_1", "R0_2", "D_2", "C_1", "L_1", "A_2", "B_2"],
                     help="run while the budget allows")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", dest="overrides")
     args = ap.parse_args()
@@ -103,9 +104,10 @@ def main():
     def branch(tag):
         v, s = tag.split("_")
         out = f"runs/{v}_s{s}"
-        done = run(f"{tag}_train", [PY, "train.py", "--variant", v, "--init", "runs/base/last.pt", "--blocks",
+        variant, extra = PRESETS.get(v, (v, []))
+        done = run(f"{tag}_train", [PY, "train.py", "--variant", variant, "--init", "runs/base/last.pt", "--blocks",
                                     "runs/base/blocks.json", "--out", out, "--resume", f"train.seed={s}",
-                                    f"train.steps={args.branch_steps}", "train.lr=1e-5", *over])
+                                    f"train.steps={args.branch_steps}", "train.lr=1e-5", *over, *extra])
         if done:
             pck = [PY, "scripts/eval_attention.py", "--ckpt", f"{out}/last.pt", "--blocks", "runs/base/blocks.json"]
             run(f"{tag}_pck", [*pck, "--out", f"{out}/pck.json", *sets])

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-ORDER = ["R0", "A", "D", "B", "C", "X", "L"]
+ORDER = ["R0", "A", "D", "D5", "B", "C", "X", "L"]
 
 
 def read_scores(run):
@@ -63,7 +63,7 @@ def main():
 
     runs = {}
     for d in Path(args.runs).iterdir():
-        m = re.fullmatch(r"(R0|[ABCDXL])_s(\d+)", d.name)
+        m = re.fullmatch(r"(R0|D5|[ABCDXL])_s(\d+)", d.name)
         if m and (d / "images.json").exists() and (d / "pck.json").exists():
             runs[m[1], int(m[2])] = d
     labels = {}
